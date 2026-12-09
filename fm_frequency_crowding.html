@@ -36,22 +36,6 @@
     letter-spacing: 0.4px;
     font-weight: 600;
   }
-  .presets {
-    display: flex; flex-wrap: wrap; gap: 6px;
-    margin-bottom: 12px;
-  }
-  .preset {
-    font-size: 12px;
-    padding: 5px 11px;
-    border: 1px solid #ccc;
-    background: #fff;
-    border-radius: 14px;
-    cursor: pointer;
-    font-weight: 500;
-    color: #333;
-  }
-  .preset:hover { background: #eee; }
-  .preset.active { background: #2b4860; color: #fff; border-color: #2b4860; }
   .class-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
@@ -77,16 +61,7 @@
 <p class="sub">Toggle classes to re-render · hover any bar for the station count on that frequency</p>
 
 <div class="controls">
-  <h3>Quick picks</h3>
-  <div class="presets" id="presets">
-    <button class="preset" data-preset="all">All classes</button>
-    <button class="preset" data-preset="big">Flagship (100 kW + Zone I Class B)</button>
-    <button class="preset" data-preset="mid">Mid (B, B1, C1, C2, C0)</button>
-    <button class="preset" data-preset="A">Class A only</button>
-    <button class="preset" data-preset="noncomm">Non-comm friendly (A, C-family)</button>
-  </div>
-
-  <h3>Individual classes</h3>
+  <h3>Filter by class</h3>
   <div class="class-grid" id="class-grid">
     <!-- populated by JS -->
   </div>
@@ -119,16 +94,8 @@ const CLASSES = [
   { key: 'C',  label: 'C',  meta: '100 kW · Zone II' },
 ];
 
-const PRESETS = {
-  all:     ['A', 'B1', 'B', 'C3', 'C2', 'C1', 'C0', 'C', 'D'],
-  big:     ['B', 'C', 'C0', 'C1'],               // 100-kW club + Zone I Class B
-  mid:     ['B1', 'B', 'C2', 'C1', 'C0'],        // 25-100 kW
-  A:       ['A'],
-  noncomm: ['A', 'C', 'C0', 'C1', 'C2', 'C3'],   // common non-comm class mix
-};
-
-// --- State ---
-let selected = new Set(PRESETS.all);
+// --- State --- (default: all classes selected)
+let selected = new Set(CLASSES.map(c => c.key));
 
 // --- Build checkbox grid ---
 const grid = document.getElementById('class-grid');
@@ -141,35 +108,10 @@ CLASSES.forEach(c => {
   `;
   wrap.querySelector('input').addEventListener('change', e => {
     if (e.target.checked) selected.add(c.key); else selected.delete(c.key);
-    markActivePreset();
     redraw();
   });
   grid.appendChild(wrap);
 });
-
-// --- Presets ---
-document.querySelectorAll('.preset').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const name = btn.dataset.preset;
-    selected = new Set(PRESETS[name]);
-    syncCheckboxes();
-    markActivePreset();
-    redraw();
-  });
-});
-
-function syncCheckboxes() {
-  document.querySelectorAll('.class-chk input').forEach(inp => {
-    inp.checked = selected.has(inp.value);
-  });
-}
-function markActivePreset() {
-  const sorted = [...selected].sort().join(',');
-  document.querySelectorAll('.preset').forEach(btn => {
-    const presetSorted = [...PRESETS[btn.dataset.preset]].sort().join(',');
-    btn.classList.toggle('active', presetSorted === sorted);
-  });
-}
 
 // --- Data computation + draw ---
 function freqTotals() {
@@ -269,7 +211,6 @@ function redraw() {
   });
 }
 
-markActivePreset();
 redraw();
 </script>
 
