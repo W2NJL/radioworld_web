@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>America's Crowded FM Dial — RadioWorld / W2NJL</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 1100px;
+    margin: 2em auto;
+    padding: 0 1em;
+    color: #222;
+    background: #fff;
+  }
+  h1 { text-align: center; margin-bottom: 0.2em; }
+  .sub { text-align: center; color: #666; font-size: 14px; margin-top: 0; margin-bottom: 2em; }
+  .caption { color: #666; font-size: 13px; font-style: italic; margin-top: 1em; text-align: center; }
+  a { color: #3498db; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .back { margin-bottom: 1em; }
+</style>
+</head>
+<body>
+
+<p class="back"><a href="index.html">&larr; Back to RadioWorld projects</a></p>
+
+<h1>America's Crowded FM Dial</h1>
+<p class="sub">Full-power U.S. FM stations by frequency · hover any bar for the count</p>
+
+<div id="chart" style="width:100%;max-width:1060px;height:600px;margin:0 auto;"></div>
+
+<p class="caption">
+Source: FCC LMS via the RadioLand database.
+Translators, LPFMs, and boosters excluded — full-power stations only.
+Non-commercial reserved band (blue) is 88.1–91.9 MHz; the commercial band (orange) runs 92.1–107.9 MHz.
+</p>
+
+<script>
+const data = [[88.1,316],[88.3,217],[88.5,196],[88.7,194],[88.9,189],[89.1,180],[89.3,187],[89.5,174],[89.7,173],[89.9,193],[90.1,193],[90.3,171],[90.5,193],[90.7,180],[90.9,171],[91.1,196],[91.3,191],[91.5,200],[91.7,222],[91.9,231],[92.1,139],[92.3,87],[92.5,92],[92.7,120],[92.9,93],[93.1,93],[93.3,74],[93.5,93],[93.7,101],[93.9,100],[94.1,103],[94.3,78],[94.5,89],[94.7,93],[94.9,110],[95.1,76],[95.3,75],[95.5,84],[95.7,83],[95.9,107],[96.1,97],[96.3,69],[96.5,81],[96.7,79],[96.9,104],[97.1,67],[97.3,77],[97.5,84],[97.7,107],[97.9,87],[98.1,79],[98.3,102],[98.5,84],[98.7,74],[98.9,90],[99.1,98],[99.3,105],[99.5,99],[99.7,63],[99.9,89],[100.1,88],[100.3,97],[100.5,66],[100.7,91],[100.9,90],[101.1,70],[101.3,70],[101.5,96],[101.7,100],[101.9,82],[102.1,86],[102.3,117],[102.5,87],[102.7,75],[102.9,86],[103.1,80],[103.3,104],[103.5,91],[103.7,84],[103.9,82],[104.1,83],[104.3,107],[104.5,91],[104.7,95],[104.9,122],[105.1,97],[105.3,85],[105.5,133],[105.7,89],[105.9,95],[106.1,89],[106.3,115],[106.5,87],[106.7,84],[106.9,89],[107.1,114],[107.3,80],[107.5,82],[107.7,75],[107.9,99]];
+
+const freqs = data.map(d => d[0]);
+const counts = data.map(d => d[1]);
+const colors = freqs.map(f => f <= 91.9 ? '#1f77b4' : '#d6752f');
+
+// Custom hover text so the tooltip reads naturally
+const hovertext = data.map(d => {
+  const band = d[0] <= 91.9 ? 'non-commercial reserved band' : 'commercial band';
+  return `<b>${d[0].toFixed(1)} MHz</b><br>${d[1]} full-power stations<br><span style="color:#888;font-size:11px;">${band}</span>`;
+});
+
+const trace = {
+  x: freqs,
+  y: counts,
+  type: 'bar',
+  marker: { color: colors, line: { width: 0 } },
+  hovertext: hovertext,
+  hoverinfo: 'text',
+  hoverlabel: {
+    bgcolor: '#222',
+    bordercolor: '#222',
+    font: { family: 'system-ui, sans-serif', size: 13, color: '#fff' }
+  }
+};
+
+const layout = {
+  margin: { l: 60, r: 30, t: 30, b: 60 },
+  xaxis: {
+    title: { text: 'FM Frequency (MHz)', font: { size: 13 } },
+    dtick: 2,
+    showgrid: false
+  },
+  yaxis: {
+    title: { text: 'Full-power U.S. stations', font: { size: 13 } },
+    gridcolor: '#eee',
+    zeroline: false
+  },
+  shapes: [{
+    type: 'line',
+    x0: 92.0, x1: 92.0, y0: 0, y1: 320,
+    line: { color: '#999', width: 1, dash: 'dash' }
+  }],
+  annotations: [
+    {
+      x: 88.1, y: 316,
+      text: '<b>88.1 MHz — 316 stations</b><br>most of any FM frequency',
+      showarrow: true, arrowhead: 2, ax: 70, ay: -30,
+      font: { color: '#1f77b4', size: 12 }, bgcolor: 'rgba(255,255,255,0.9)',
+      bordercolor: '#1f77b4', borderwidth: 1, borderpad: 4
+    },
+    {
+      x: 90.0, y: 305,
+      text: '<b>Non-commercial<br>reserved band</b>',
+      showarrow: false,
+      font: { color: '#1f77b4', size: 11 }
+    },
+    {
+      x: 100.0, y: 305,
+      text: '<b>Commercial band</b>',
+      showarrow: false,
+      font: { color: '#d6752f', size: 11 }
+    }
+  ],
+  plot_bgcolor: '#fff',
+  paper_bgcolor: '#fff',
+  bargap: 0.25
+};
+
+Plotly.newPlot('chart', [trace], layout, {
+  displayModeBar: false,
+  responsive: true
+});
+</script>
+
+</body>
+</html>
