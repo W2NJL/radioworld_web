@@ -15,11 +15,58 @@
     background: #fff;
   }
   h1 { text-align: center; margin-bottom: 0.2em; }
-  .sub { text-align: center; color: #666; font-size: 14px; margin-top: 0; margin-bottom: 2em; }
+  .sub { text-align: center; color: #666; font-size: 14px; margin-top: 0; margin-bottom: 1.5em; }
   .caption { color: #666; font-size: 13px; font-style: italic; margin-top: 1em; text-align: center; }
   a { color: #3498db; text-decoration: none; }
   a:hover { text-decoration: underline; }
   .back { margin-bottom: 1em; }
+
+  .controls {
+    background: #f6f7f8;
+    border: 1px solid #e3e5e8;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 1em;
+  }
+  .controls h3 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-weight: 600;
+  }
+  .presets {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-bottom: 12px;
+  }
+  .preset {
+    font-size: 12px;
+    padding: 5px 11px;
+    border: 1px solid #ccc;
+    background: #fff;
+    border-radius: 14px;
+    cursor: pointer;
+    font-weight: 500;
+    color: #333;
+  }
+  .preset:hover { background: #eee; }
+  .preset.active { background: #2b4860; color: #fff; border-color: #2b4860; }
+  .class-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 6px 14px;
+  }
+  .class-chk {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; cursor: pointer; user-select: none;
+  }
+  .class-chk input { cursor: pointer; margin: 0; }
+  .class-chk .meta { color: #888; font-size: 11px; }
+  .totals {
+    margin-top: 10px; font-size: 13px; color: #555;
+  }
+  .totals b { color: #222; }
 </style>
 </head>
 <body>
@@ -27,90 +74,203 @@
 <p class="back"><a href="index.html">&larr; Back to RadioWorld projects</a></p>
 
 <h1>U.S. Full-Power FM Stations by Frequency</h1>
-<p class="sub">Hover any bar for the station count on that frequency</p>
+<p class="sub">Toggle classes to re-render · hover any bar for the station count on that frequency</p>
+
+<div class="controls">
+  <h3>Quick picks</h3>
+  <div class="presets" id="presets">
+    <button class="preset" data-preset="all">All classes</button>
+    <button class="preset" data-preset="big">Flagship (100 kW + Zone I Class B)</button>
+    <button class="preset" data-preset="mid">Mid (B, B1, C1, C2, C0)</button>
+    <button class="preset" data-preset="A">Class A only</button>
+    <button class="preset" data-preset="noncomm">Non-comm friendly (A, C-family)</button>
+  </div>
+
+  <h3>Individual classes</h3>
+  <div class="class-grid" id="class-grid">
+    <!-- populated by JS -->
+  </div>
+
+  <div class="totals" id="totals"></div>
+</div>
 
 <div id="chart" style="width:100%;max-width:1060px;height:600px;margin:0 auto;"></div>
 
 <p class="caption">
 Source: FCC LMS via the RadioLand database.
-Translators, LPFMs, and boosters excluded — full-power stations only.
+Full-power U.S. FM stations only — translators, LPFMs, and boosters excluded.
 Non-commercial reserved band (blue) is 88.1–91.9 MHz; the commercial band (orange) runs 92.1–107.9 MHz.
 </p>
 
 <script>
-const data = [[88.1,316],[88.3,217],[88.5,196],[88.7,194],[88.9,189],[89.1,180],[89.3,187],[89.5,174],[89.7,173],[89.9,193],[90.1,193],[90.3,171],[90.5,193],[90.7,180],[90.9,171],[91.1,196],[91.3,191],[91.5,200],[91.7,222],[91.9,231],[92.1,139],[92.3,87],[92.5,92],[92.7,120],[92.9,93],[93.1,93],[93.3,74],[93.5,93],[93.7,101],[93.9,100],[94.1,103],[94.3,78],[94.5,89],[94.7,93],[94.9,110],[95.1,76],[95.3,75],[95.5,84],[95.7,83],[95.9,107],[96.1,97],[96.3,69],[96.5,81],[96.7,79],[96.9,104],[97.1,67],[97.3,77],[97.5,84],[97.7,107],[97.9,87],[98.1,79],[98.3,102],[98.5,84],[98.7,74],[98.9,90],[99.1,98],[99.3,105],[99.5,99],[99.7,63],[99.9,89],[100.1,88],[100.3,97],[100.5,66],[100.7,91],[100.9,90],[101.1,70],[101.3,70],[101.5,96],[101.7,100],[101.9,82],[102.1,86],[102.3,117],[102.5,87],[102.7,75],[102.9,86],[103.1,80],[103.3,104],[103.5,91],[103.7,84],[103.9,82],[104.1,83],[104.3,107],[104.5,91],[104.7,95],[104.9,122],[105.1,97],[105.3,85],[105.5,133],[105.7,89],[105.9,95],[106.1,89],[106.3,115],[106.5,87],[106.7,84],[106.9,89],[107.1,114],[107.3,80],[107.5,82],[107.7,75],[107.9,99]];
+// Per-frequency per-class counts. Keys: freq as string; values: {class: count}.
+const DATA = {"88.1":{"A":186,"B":13,"B1":19,"C":4,"C0":5,"C1":29,"C2":25,"C3":26,"D":9},"88.3":{"A":121,"B":10,"B1":16,"C":3,"C0":1,"C1":23,"C2":17,"C3":26},"88.5":{"A":95,"B":18,"B1":13,"C":2,"C1":20,"C2":26,"C3":21,"D":1},"88.7":{"A":89,"B":13,"B1":15,"C":3,"C0":6,"C1":24,"C2":17,"C3":26,"D":1},"88.9":{"A":91,"B":10,"B1":11,"C":3,"C0":3,"C1":23,"C2":24,"C3":21,"D":3},"89.1":{"A":83,"B":11,"B1":16,"C":6,"C0":1,"C1":25,"C2":17,"C3":20,"D":1},"89.3":{"A":96,"B":13,"B1":10,"C":2,"C0":4,"C1":22,"C2":13,"C3":25,"D":2},"89.5":{"A":73,"B":11,"B1":15,"C":1,"C0":4,"C1":26,"C2":18,"C3":20,"D":6},"89.7":{"A":83,"B":16,"B1":12,"C":6,"C0":5,"C1":14,"C2":17,"C3":19,"D":1},"89.9":{"A":89,"B":13,"B1":8,"C":5,"C0":2,"C1":23,"C2":25,"C3":26,"D":2},"90.1":{"A":87,"B":13,"B1":11,"C":4,"C0":4,"C1":24,"C2":17,"C3":18,"D":2},"90.3":{"A":78,"B":13,"B1":11,"C":5,"C0":4,"C1":14,"C2":15,"C3":26,"D":5},"90.5":{"A":81,"B":15,"B1":12,"C":6,"C0":2,"C1":19,"C2":27,"C3":28,"D":3},"90.7":{"A":95,"B":9,"B1":11,"C":3,"C0":3,"C1":16,"C2":13,"C3":28,"D":2},"90.9":{"A":72,"B":12,"B1":8,"C":4,"C0":2,"C1":27,"C2":19,"C3":26,"D":1},"91.1":{"A":102,"B":7,"B1":12,"C":4,"C0":4,"C1":25,"C2":22,"C3":17,"D":3},"91.3":{"A":95,"B":16,"B1":9,"C":5,"C0":2,"C1":19,"C2":24,"C3":21},"91.5":{"A":117,"B":10,"B1":8,"C":6,"C0":2,"C1":19,"C2":10,"C3":24,"D":4},"91.7":{"A":133,"B":7,"B1":6,"C":1,"C0":3,"C1":15,"C2":27,"C3":28,"D":2},"91.9":{"A":131,"B":10,"B1":5,"C":2,"C0":2,"C1":8,"C2":22,"C3":34,"D":17},"92.1":{"A":86,"B":1,"B1":3,"C":2,"C1":8,"C2":9,"C3":29,"D":1},"92.3":{"A":23,"B":13,"B1":1,"C":12,"C0":8,"C1":9,"C2":11,"C3":9,"D":1},"92.5":{"A":28,"B":14,"B1":1,"C":9,"C0":3,"C1":12,"C2":13,"C3":11,"D":1},"92.7":{"A":64,"B1":5,"C":2,"C1":6,"C2":23,"C3":18,"D":2},"92.9":{"A":22,"B":13,"C":11,"C0":3,"C1":17,"C2":17,"C3":9,"D":1},"93.1":{"A":23,"B":10,"B1":2,"C":7,"C0":5,"C1":13,"C2":3,"C3":10,"D":1},"93.3":{"A":15,"B":13,"B1":4,"C":10,"C0":8,"C1":14,"C2":8,"C3":11,"D":10},"93.5":{"A":47,"B":1,"B1":4,"C":2,"C1":11,"C2":16,"C3":20},"93.7":{"A":25,"B":14,"B1":4,"C":9,"C0":7,"C1":16,"C2":9,"C3":16},"93.9":{"A":22,"B":6,"B1":7,"C":6,"C0":3,"C1":13,"C2":9,"C3":11,"D":1},"94.1":{"A":22,"B":16,"C":13,"C0":6,"C1":13,"C2":8,"C3":11},"94.3":{"A":50,"B1":6,"C":1,"C1":6,"C2":15,"C3":20,"D":5},"94.5":{"A":22,"B":16,"B1":1,"C":13,"C0":11,"C1":13,"C2":8,"C3":8,"D":1},"94.7":{"A":23,"B":10,"B1":3,"C":5,"C0":6,"C1":8,"C2":9,"C3":12},"94.9":{"A":12,"B":12,"B1":2,"C":15,"C0":4,"C1":13,"C2":8,"C3":7,"D":2},"95.1":{"A":16,"B":19,"B1":1,"C":9,"C0":3,"C1":14,"C2":7,"C3":12,"D":2},"95.3":{"A":62,"B":3,"B1":3,"C":2,"C0":1,"C1":8,"C2":12,"C3":18,"D":1},"95.5":{"A":18,"B":11,"B1":1,"C":11,"C0":2,"C1":21,"C2":9,"C3":11},"95.7":{"A":25,"B":17,"B1":5,"C":5,"C0":5,"C1":13,"C2":12,"C3":10},"95.9":{"A":61,"B1":3,"C":3,"C0":3,"C1":3,"C2":13,"C3":19,"D":2},"96.1":{"A":22,"B":12,"B1":4,"C":11,"C0":9,"C1":15,"C2":16,"C3":7,"D":1},"96.3":{"A":21,"B":7,"B1":4,"C":7,"C0":2,"C1":14,"C2":7,"C3":7},"96.5":{"A":18,"B":14,"C":11,"C0":3,"C1":15,"C2":10,"C3":10},"96.7":{"A":51,"B1":6,"C":2,"C1":6,"C2":20,"C3":18,"D":1},"96.9":{"A":20,"B":12,"B1":3,"C":10,"C0":8,"C1":12,"C2":10,"C3":4},"97.1":{"A":14,"B":11,"C":10,"C0":5,"C1":12,"C2":9,"C3":5,"D":1},"97.3":{"A":26,"B":11,"B1":1,"C":7,"C0":4,"C1":10,"C2":12,"C3":6},"97.5":{"A":21,"B":15,"B1":1,"C":9,"C0":2,"C1":18,"C2":12,"C3":5,"D":1},"97.7":{"A":58,"B":1,"B1":2,"C":2,"C1":10,"C2":14,"C3":19,"D":1},"97.9":{"A":22,"B":14,"B1":1,"C":14,"C0":2,"C1":13,"C2":10,"C3":11},"98.1":{"A":13,"B":14,"B1":1,"C":9,"C0":5,"C1":15,"C2":7,"C3":8,"D":7},"98.3":{"A":50,"B1":3,"C":2,"C0":1,"C1":12,"C2":11,"C3":22,"D":1},"98.5":{"A":19,"B":10,"B1":6,"C":7,"C0":10,"C1":12,"C2":9,"C3":10},"98.7":{"A":31,"B":10,"C":5,"C0":5,"C1":20,"C2":4,"C3":9},"98.9":{"A":25,"B":9,"B1":2,"C":5,"C0":3,"C1":12,"C2":8,"C3":10},"99.1":{"A":16,"B":15,"B1":3,"C":6,"C0":7,"C1":22,"C2":7,"C3":11,"D":3},"99.3":{"A":51,"B1":5,"C":1,"C1":6,"C2":16,"C3":18,"D":1},"99.5":{"A":29,"B":16,"B1":1,"C":9,"C0":6,"C1":20,"C2":15,"C3":8,"D":1},"99.7":{"A":16,"B":10,"C":2,"C0":5,"C1":9,"C2":9,"C3":11,"D":1},"99.9":{"A":20,"B":20,"B1":1,"C":14,"C0":4,"C1":13,"C2":7,"C3":18,"D":2},"100.1":{"A":50,"B1":2,"C0":1,"C1":6,"C2":18,"C3":11,"D":1},"100.3":{"A":19,"B":15,"B1":5,"C":13,"C0":8,"C1":17,"C2":5,"C3":6},"100.5":{"A":16,"B":10,"B1":2,"C":1,"C0":2,"C1":6,"C2":13,"C3":16},"100.7":{"A":20,"B":18,"B1":1,"C":13,"C0":7,"C1":19,"C2":8,"C3":11},"100.9":{"A":55,"B1":5,"C0":1,"C1":3,"C2":11,"C3":16},"101.1":{"A":22,"B":12,"B1":1,"C":12,"C0":8,"C1":18,"C2":10,"C3":7},"101.3":{"A":23,"B":12,"B1":3,"C":4,"C0":2,"C1":10,"C2":7,"C3":9},"101.5":{"A":28,"B":17,"C":14,"C0":7,"C1":10,"C2":9,"C3":11},"101.7":{"A":57,"B1":7,"C":1,"C1":8,"C2":13,"C3":12,"D":3},"101.9":{"A":18,"B":15,"B1":1,"C":10,"C0":7,"C1":10,"C2":15,"C3":6},"102.1":{"A":27,"B":12,"B1":4,"C":8,"C0":4,"C1":7,"C2":14,"C3":11},"102.3":{"A":71,"B1":3,"C":2,"C0":2,"C1":10,"C2":14,"C3":15},"102.5":{"A":23,"B":15,"B1":2,"C":8,"C0":1,"C1":20,"C2":11,"C3":6},"102.7":{"A":20,"B":13,"B1":1,"C":7,"C0":3,"C1":10,"C2":9,"C3":12},"102.9":{"A":24,"B":13,"B1":2,"C":9,"C0":5,"C1":18,"C2":9,"C3":7},"103.1":{"A":50,"B1":4,"C":3,"C1":13,"C2":16,"C3":17,"D":1},"103.3":{"A":18,"B":14,"B1":1,"C":9,"C0":3,"C1":15,"C2":8,"C3":10,"D":2},"103.5":{"A":20,"B":8,"B1":2,"C":8,"C0":3,"C1":12,"C2":10,"C3":7,"D":1},"103.7":{"A":21,"B":16,"B1":1,"C":6,"C0":9,"C1":13,"C2":8,"C3":10},"103.9":{"A":65,"B1":1,"C":3,"C1":10,"C2":14,"C3":14},"104.1":{"A":22,"B":15,"B1":1,"C":9,"C0":5,"C1":15,"C2":10,"C3":14},"104.3":{"A":26,"B":10,"B1":1,"C":6,"C0":5,"C1":10,"C2":10,"C3":15},"104.5":{"A":30,"B":10,"C":5,"C0":3,"C1":14,"C2":8,"C3":12},"104.7":{"A":27,"B":15,"C":7,"C0":2,"C1":21,"C2":14,"C3":9},"104.9":{"A":68,"B":1,"B1":5,"C":1,"C0":1,"C1":5,"C2":16,"C3":22,"D":3},"105.1":{"A":31,"B":15,"B1":5,"C":8,"C0":3,"C1":13,"C2":12,"C3":9,"D":1},"105.3":{"A":30,"B":12,"C":4,"C0":3,"C1":13,"C2":13,"C3":16},"105.5":{"A":83,"B1":7,"C1":10,"C2":15,"C3":18},"105.7":{"A":22,"B":10,"B1":3,"C":7,"C0":4,"C1":11,"C2":11,"C3":18},"105.9":{"A":27,"B":11,"B1":2,"C":9,"C0":2,"C1":13,"C2":10,"C3":15},"106.1":{"A":27,"B":14,"B1":4,"C":5,"C0":4,"C1":15,"C2":13,"C3":13},"106.3":{"A":61,"B1":3,"C":5,"C1":5,"C2":20,"C3":21},"106.5":{"A":27,"B":13,"B1":3,"C":4,"C0":5,"C1":14,"C2":11,"C3":9,"D":1},"106.7":{"A":23,"B":10,"B1":3,"C":6,"C0":4,"C1":15,"C2":12,"C3":10},"106.9":{"A":31,"B":12,"B1":2,"C":8,"C0":4,"C1":11,"C2":7,"C3":11,"D":3},"107.1":{"A":68,"B1":2,"C":5,"C1":12,"C2":8,"C3":19},"107.3":{"A":25,"B":12,"B1":3,"C":4,"C0":4,"C1":10,"C2":11,"C3":9,"D":1},"107.5":{"A":23,"B":11,"C":6,"C0":4,"C1":21,"C2":10,"C3":7},"107.7":{"A":20,"B":9,"B1":6,"C":4,"C0":1,"C1":10,"C2":11,"C3":11,"D":3},"107.9":{"A":22,"B":13,"B1":4,"C":19,"C0":2,"C1":20,"C2":12,"C3":5,"D":2}};
 
-const freqs = data.map(d => d[0]);
-const counts = data.map(d => d[1]);
-const colors = freqs.map(f => f <= 91.9 ? '#1f77b4' : '#d6752f');
+// Class metadata: max ERP for the tooltip + order in UI
+const CLASSES = [
+  { key: 'A',  label: 'A',  meta: '6 kW · local' },
+  { key: 'D',  label: 'D',  meta: '<10 W · grandfathered' },
+  { key: 'B1', label: 'B1', meta: '25 kW · Zone I' },
+  { key: 'C3', label: 'C3', meta: '25 kW · Zone II' },
+  { key: 'B',  label: 'B',  meta: '50 kW · Zone I' },
+  { key: 'C2', label: 'C2', meta: '50 kW · Zone II' },
+  { key: 'C1', label: 'C1', meta: '100 kW · Zone II' },
+  { key: 'C0', label: 'C0', meta: '100 kW · Zone II' },
+  { key: 'C',  label: 'C',  meta: '100 kW · Zone II' },
+];
 
-// Custom hover text so the tooltip reads naturally
-const hovertext = data.map(d => {
-  const band = d[0] <= 91.9 ? 'non-commercial reserved band' : 'commercial band';
-  return `<b>${d[0].toFixed(1)} MHz</b><br>${d[1]} full-power stations<br><span style="color:#888;font-size:11px;">${band}</span>`;
-});
-
-const trace = {
-  x: freqs,
-  y: counts,
-  type: 'bar',
-  marker: { color: colors, line: { width: 0 } },
-  hovertext: hovertext,
-  hoverinfo: 'text',
-  hoverlabel: {
-    bgcolor: '#222',
-    bordercolor: '#222',
-    font: { family: 'system-ui, sans-serif', size: 13, color: '#fff' }
-  }
+const PRESETS = {
+  all:     ['A', 'B1', 'B', 'C3', 'C2', 'C1', 'C0', 'C', 'D'],
+  big:     ['B', 'C', 'C0', 'C1'],               // 100-kW club + Zone I Class B
+  mid:     ['B1', 'B', 'C2', 'C1', 'C0'],        // 25-100 kW
+  A:       ['A'],
+  noncomm: ['A', 'C', 'C0', 'C1', 'C2', 'C3'],   // common non-comm class mix
 };
 
-const layout = {
-  margin: { l: 60, r: 30, t: 30, b: 60 },
-  xaxis: {
-    title: { text: 'FM Frequency (MHz)', font: { size: 13 } },
-    dtick: 2,
-    showgrid: false
-  },
-  yaxis: {
-    title: { text: 'Full-power U.S. stations', font: { size: 13 } },
-    gridcolor: '#eee',
-    zeroline: false
-  },
-  shapes: [{
-    type: 'line',
-    x0: 92.0, x1: 92.0, y0: 0, y1: 320,
-    line: { color: '#999', width: 1, dash: 'dash' }
-  }],
-  annotations: [
-    {
-      x: 88.1, y: 316,
-      text: '<b>88.1 MHz — 316 stations</b><br>most of any FM frequency',
-      showarrow: true, arrowhead: 2, ax: 70, ay: -30,
-      font: { color: '#1f77b4', size: 12 }, bgcolor: 'rgba(255,255,255,0.9)',
-      bordercolor: '#1f77b4', borderwidth: 1, borderpad: 4
-    },
-    {
-      x: 90.0, y: 305,
-      text: '<b>Non-commercial<br>reserved band</b>',
-      showarrow: false,
-      font: { color: '#1f77b4', size: 11 }
-    },
-    {
-      x: 100.0, y: 305,
-      text: '<b>Commercial band</b>',
-      showarrow: false,
-      font: { color: '#d6752f', size: 11 }
+// --- State ---
+let selected = new Set(PRESETS.all);
+
+// --- Build checkbox grid ---
+const grid = document.getElementById('class-grid');
+CLASSES.forEach(c => {
+  const wrap = document.createElement('label');
+  wrap.className = 'class-chk';
+  wrap.innerHTML = `
+    <input type="checkbox" value="${c.key}" ${selected.has(c.key) ? 'checked' : ''}>
+    <span><b>${c.label}</b> <span class="meta">${c.meta}</span></span>
+  `;
+  wrap.querySelector('input').addEventListener('change', e => {
+    if (e.target.checked) selected.add(c.key); else selected.delete(c.key);
+    markActivePreset();
+    redraw();
+  });
+  grid.appendChild(wrap);
+});
+
+// --- Presets ---
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const name = btn.dataset.preset;
+    selected = new Set(PRESETS[name]);
+    syncCheckboxes();
+    markActivePreset();
+    redraw();
+  });
+});
+
+function syncCheckboxes() {
+  document.querySelectorAll('.class-chk input').forEach(inp => {
+    inp.checked = selected.has(inp.value);
+  });
+}
+function markActivePreset() {
+  const sorted = [...selected].sort().join(',');
+  document.querySelectorAll('.preset').forEach(btn => {
+    const presetSorted = [...PRESETS[btn.dataset.preset]].sort().join(',');
+    btn.classList.toggle('active', presetSorted === sorted);
+  });
+}
+
+// --- Data computation + draw ---
+function freqTotals() {
+  const freqs = Object.keys(DATA).map(parseFloat).sort((a, b) => a - b);
+  const counts = freqs.map(f => {
+    const row = DATA[f.toFixed(1)];
+    let n = 0;
+    for (const k of selected) n += row[k] || 0;
+    return n;
+  });
+  return { freqs, counts };
+}
+
+function perClassBreakdown(freqKey) {
+  const row = DATA[freqKey];
+  const parts = [];
+  for (const c of CLASSES) {
+    if (selected.has(c.key) && row[c.key]) {
+      parts.push(`${c.key}:${row[c.key]}`);
     }
-  ],
-  plot_bgcolor: '#fff',
-  paper_bgcolor: '#fff',
-  bargap: 0.25
-};
+  }
+  return parts.join(' · ');
+}
 
-Plotly.newPlot('chart', [trace], layout, {
-  displayModeBar: false,
-  responsive: true
-});
+function redraw() {
+  const { freqs, counts } = freqTotals();
+  const colors = freqs.map(f => f <= 91.9 ? '#1f77b4' : '#d6752f');
+  const hovertext = freqs.map((f, i) => {
+    const band = f <= 91.9 ? 'non-commercial reserved band' : 'commercial band';
+    const bd = perClassBreakdown(f.toFixed(1));
+    return `<b>${f.toFixed(1)} MHz</b><br>${counts[i]} stations<br>`
+         + (bd ? `<span style="color:#ccc;font-size:11px;">${bd}</span><br>` : '')
+         + `<span style="color:#888;font-size:11px;">${band}</span>`;
+  });
+
+  // Pick the x,y of the current max for the annotation
+  const maxIdx = counts.indexOf(Math.max(...counts));
+  const maxFreq = freqs[maxIdx];
+  const maxCount = counts[maxIdx];
+
+  // Totals readout
+  const total = counts.reduce((a, b) => a + b, 0);
+  const classesUsed = [...selected].sort().join(', ') || '(none selected)';
+  document.getElementById('totals').innerHTML =
+    `<b>${total.toLocaleString()}</b> stations across ${freqs.length} frequencies — classes: <b>${classesUsed}</b>. ` +
+    `Leader: <b>${maxFreq.toFixed(1)} MHz</b> (${maxCount}).`;
+
+  const trace = {
+    x: freqs, y: counts, type: 'bar',
+    marker: { color: colors, line: { width: 0 } },
+    hovertext, hoverinfo: 'text',
+    hoverlabel: {
+      bgcolor: '#222', bordercolor: '#222',
+      font: { family: 'system-ui, sans-serif', size: 13, color: '#fff' }
+    }
+  };
+
+  const yMax = Math.max(...counts);
+  const annotations = [
+    { x: 90.0, y: yMax * 0.98, text: '<b>Non-commercial<br>reserved band</b>',
+      showarrow: false, font: { color: '#1f77b4', size: 11 } },
+    { x: 100.0, y: yMax * 0.98, text: '<b>Commercial band</b>',
+      showarrow: false, font: { color: '#d6752f', size: 11 } },
+  ];
+  if (maxCount > 0) {
+    annotations.push({
+      x: maxFreq, y: maxCount,
+      text: `<b>${maxFreq.toFixed(1)} MHz — ${maxCount}</b><br>most of the selected classes`,
+      showarrow: true, arrowhead: 2, ax: 70, ay: -30,
+      font: { color: maxFreq <= 91.9 ? '#1f77b4' : '#d6752f', size: 12 },
+      bgcolor: 'rgba(255,255,255,0.9)',
+      bordercolor: maxFreq <= 91.9 ? '#1f77b4' : '#d6752f',
+      borderwidth: 1, borderpad: 4
+    });
+  }
+
+  const layout = {
+    margin: { l: 60, r: 30, t: 30, b: 60 },
+    xaxis: {
+      title: { text: 'FM Frequency (MHz)', font: { size: 13 } },
+      dtick: 2, showgrid: false
+    },
+    yaxis: {
+      title: { text: 'Full-power U.S. stations', font: { size: 13 } },
+      gridcolor: '#eee', zeroline: false, rangemode: 'tozero'
+    },
+    shapes: [{ type: 'line', x0: 92.0, x1: 92.0, y0: 0, y1: yMax * 1.02,
+               line: { color: '#999', width: 1, dash: 'dash' } }],
+    annotations,
+    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
+    bargap: 0.25,
+    transition: { duration: 300, easing: 'cubic-in-out' }
+  };
+
+  Plotly.react('chart', [trace], layout, {
+    displayModeBar: false, responsive: true
+  });
+}
+
+markActivePreset();
+redraw();
 </script>
 
 </body>
